@@ -60,6 +60,7 @@ function nav(label){
  else{invoke("toggleHistoryPanel",false);invoke("toggleRemindersPanel",false)}
  const title=$("gtcPageTitle");if(title)title.textContent=label;
  document.querySelectorAll(".gtc-navitem").forEach(b=>b.classList.toggle("active",b.dataset.goto===label));
+ document.querySelectorAll("#companyTabs [data-person-task-view]").forEach(b=>b.classList.toggle("active",isPersonList));
  if(label==="Overdue tasks"){$("statusFilter").value="Overdue";invoke("render")}
  if(label==="Tasks"&&$("statusFilter").value==="Overdue"){$("statusFilter").value="all";invoke("render")}
  if(label==="H.R."){const b=document.querySelector('#companyTabs [data-task-view="HR"]');if(b)b.click()}
