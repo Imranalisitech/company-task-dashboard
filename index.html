@@ -455,7 +455,9 @@ function openHistoryRecord(exportKey){
    return;
   }
   const archived=(deletedTasks||[]).find(x=>String(x.id)===id);
-  closeHistory();showHistoryRecordDetails({...h,displayName:archived?.task||h.displayName,details:[h.details,archived?.notes].filter(Boolean).join("\n\n")},"task");return;
+  closeHistory();
+  if(!archived&&id){window.location.href="/personal.html?historyTaskId="+encodeURIComponent(id);return;}
+  showHistoryRecordDetails({...h,displayName:archived?.task||h.displayName,details:[h.details,archived?.notes].filter(Boolean).join("\n\n")},"task");return;
  }
  const reminderId=String(h.reminder_id??"");
  const r=standaloneReminders.find(x=>String(x.id)===reminderId);
