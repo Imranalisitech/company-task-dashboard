@@ -449,21 +449,20 @@ function openHistoryRecord(exportKey){
  if(h.historyType==="task"){
   const id=String(h.task_id??"");const t=tasks.find(x=>String(x.id)===id);
   if(t){
-   closeHistory();
-   if(typeof window.gtcNavigateTasks==="function")window.gtcNavigateTasks();
+   closeHistory();if(typeof window.gtcNavigateTasks==="function")window.gtcNavigateTasks();
    openSearchResult(t.id);
-   if(t.taskType==="HR"||t.category==="Employment, Recruitment & HR Documentation)openHRTaskDetails(t.id);
+   if(t.taskType==="HR"||t.category==="Employment, Recruitment & HR Documentation")openHRTaskDetails(t.id);
    return;
   }
   const archived=(deletedTasks||[]).find(x=>String(x.id)===id);
-  closeHistory();showHistoryRecordDetails({...h,displayName:archived?.task||h.displayName,details:[h.details,archived?.notes].filter(Boolean).join("\n\n")}, "task");return;
+  closeHistory();showHistoryRecordDetails({...h,displayName:archived?.task||h.displayName,details:[h.details,archived?.notes].filter(Boolean).join("\n\n")},"task");return;
  }
  const reminderId=String(h.reminder_id??"");
  const r=standaloneReminders.find(x=>String(x.id)===reminderId);
  if(r){closeHistory();if(typeof window.gtcNavigateReminders==="function")window.gtcNavigateReminders();openNotificationReminder(String(r.id));return;}
  const taskReminder=tasks.find(t=>String("task-"+t.id)===reminderId);
  if(taskReminder?.reminder){closeHistory();if(typeof window.gtcNavigateTasks==="function")window.gtcNavigateTasks();openSearchResult(taskReminder.id);openNotificationReminder("task-"+taskReminder.id);return;}
- const archivedReminder=deletedReminders?.find(x=>String(x.id)===reminderId);
+ const archivedReminder=(deletedReminders||[]).find(x=>String(x.id)===reminderId);
  const archivedTaskReminder=(deletedTasks||[]).find(t=>String("task-"+t.id)===reminderId);
  closeHistory();showHistoryRecordDetails({...h,displayName:archivedReminder?.title||archivedTaskReminder?.task||h.displayName,details:[h.details,archivedReminder?.text,archivedTaskReminder?.reminder?.text].filter(Boolean).join("\n\n")},"reminder");
 }
