@@ -811,7 +811,7 @@ function renderHRManagement(){
 function taskAssignedPeople(t){
  const raw=t.assignedPersons??t.assignees??t.assignedTo??t.assigned;
  let values=Array.isArray(raw)?raw:[raw];
- const people=values.flatMap(v=>String(v??"").split(/\\s*(?:;|,|\\/|\\n|\\s&\\s|\\s+and\\s+)\\s*/i)).map(v=>v.trim()).filter(Boolean);
+ const people=values.flatMap(v=>String(v??"").split(/\s*(?:;|,|\/|\n|\s&\s|\s+and\s+)\s*/i)).map(v=>v.trim()).filter(Boolean);
  return [...new Set(people)].length?[...new Set(people)]:["Unassigned"];
 }
 function personTaskStatus(t){return isTaskOverdue(t)?"Overdue":(t.status||"Pending");}
