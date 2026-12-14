@@ -22,7 +22,7 @@ function render(){updateSelectionToggle();renderMasterActivity();syncActiveSearc
 const searching=$("search").value.trim().length>0;
 let companies=searching||activeCompany==="All companies"?Object.keys(structure):[activeCompany];
 companies.forEach(c=>{let subset=arr.filter(t=>companyName(t)===c);if(!subset.length)return;html+=`<h2 class="company-title">${esc(c)}</h2>`;
-let divisions=[...new Set(subset.map(divisionName))];divisions.forEach(div=>{let items=subset.filter(t=>divisionName(t)===div).sort((a,b)=>taskCreatedTime(b)-taskCreatedTime(a));html+=`<section class="category"><div class="cathead"><span>${esc(div)}</span><span class="muted">${items.length} task(s)</span></div>${items.map(t=>card(t,++n)).join("")}</section>`;});});
+let divisions=[...new Set(subset.map(displayDivisionName))];divisions.forEach(div=>{let items=subset.filter(t=>displayDivisionName(t)===div).sort((a,b)=>taskCreatedTime(b)-taskCreatedTime(a));html+=`<section class="category"><div class="cathead"><span>${esc(div)}</span><span class="muted">${items.length} task(s)</span></div>${items.map(t=>card(t,++n)).join("")}</section>`;});});
 $("taskLists").innerHTML=html||'<p class="muted">No matching tasks found. Search checks all companies, task descriptions, notes, assigned persons and statuses. Clear the search or change the status filter to see more tasks.</p>';
 renderSearchResults();
 }
@@ -974,6 +974,24 @@ setInterval(refreshSharedData,10000);setInterval(loadMasterStatusRequests,15000)
 .master-request-link{display:block;width:100%;text-align:left;border:0;background:transparent;color:#262263;font-weight:800;cursor:pointer;padding:4px 0}
 .master-request-actions{display:flex;gap:8px;margin-top:10px}
 .master-request-actions button{padding:7px 10px;font-size:12px}
+
+.hr-task-clickable{cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.hr-task-clickable:hover{border-color:var(--accent)!important;background:var(--bg)!important}
+.hr-task-clickable:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hr-task-modal-backdrop{position:fixed;inset:0;z-index:100500;background:#1f1a16a8;display:grid;place-items:center;padding:18px}
+.hr-task-modal{width:min(760px,100%);max-height:min(88vh,900px);overflow:auto;background:var(--surface,#fff);color:var(--ink,#1f1a16);border:1px solid var(--border,#e6dfd5);border-radius:2px;padding:24px}
+.hr-task-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid var(--border,#e6dfd5);padding-bottom:14px}
+.hr-task-modal-head h2{font:700 25px Charter,Georgia,serif;margin:5px 0 0}
+.hr-task-modal .eyebrow{font:600 10px Inter,Arial,sans-serif;letter-spacing:1.3px;color:var(--muted,#6f655c)}
+.hr-task-modal-content{padding:14px 0}
+.hr-task-detail-row{display:grid;grid-template-columns:minmax(120px,180px) 1fr;gap:14px;padding:10px 0;border-bottom:1px solid var(--border,#e6dfd5);font-size:14px;line-height:1.5}
+.hr-task-detail-row>b{color:var(--muted,#6f655c)}
+.hr-task-update-history{margin-top:18px}
+.hr-task-update-history h3{font:700 18px Charter,Georgia,serif}
+.hr-task-update-item{padding:12px 0;border-bottom:1px solid var(--border,#e6dfd5)}
+.hr-task-update-item p{white-space:pre-wrap;margin:7px 0}
+.hr-task-modal footer{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border,#e6dfd5);padding-top:14px}
+@media(max-width:560px){.hr-task-modal{padding:16px}.hr-task-detail-row{grid-template-columns:1fr;gap:4px}}
 </style>
 <div id="masterActivityWidget" class="master-activity-widget noprint">
 <button id="masterActivityButton" type="button" onclick="toggleMasterActivity()" title="Latest task and reminder updates">🔔 Updates <span id="masterActivityCount">0</span></button>
