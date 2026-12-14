@@ -60,6 +60,18 @@ function showPage(name){
  if(name==="Reminders")requestAnimationFrame(()=>el("remindersSection")?.scrollIntoView({block:"start"}));
 }
 function openTask(id){showPage("Tasks");call("openSearchResult",id)}
+let pendingHistoryTaskId=new URLSearchParams(location.search).get("historyTaskId");
+function tryOpenHistoryTask(){
+ if(!pendingHistoryTaskId)return;
+ let list=[];try{if(typeof tasks!=="undefined"&&Array.isArray(tasks))list=tasks}catch(e){}
+ const task=list.find(t=>String(t.id)===String(pendingHistoryTaskId));
+ if(!task)return;
+ const id=task.id;pendingHistoryTaskId=null;
+ try{history.replaceState(null,"",location.pathname)}catch(e){}
+ requestAnimationFrame(()=>openTask(id));
+}
+window.openPersonalTaskFromHistory=id=>{pendingHistoryTaskId=String(id);tryOpenHistoryTask()};
+
 function openReminder(id){showPage("Reminders");call("openNotificationReminder",id)}
 function addRow(host,label,description,date,click){
  const b=make("button","pdc-item");b.type="button";
@@ -70,6 +82,7 @@ function addRow(host,label,description,date,click){
  host.append(b);
 }
 function update(){
+ tryOpenHistoryTask();
  const totals={Tasks:el("total")?.textContent,"Overdue tasks":el("overdue")?.textContent,Reminders:el("reminderCount")?.textContent,Updates:el("masterActivityCount")?.textContent};
  for(const [name,count] of Object.entries(totals)){const node=document.querySelector('.pdc-count[data-count="'+name+'"]');if(node&&count!==undefined)node.textContent=count}
  const due=el("pdcDue"),activity=el("pdcActivity"),allTasks=el("pdcAllTasks");if(!due||!activity||!allTasks)return;
