@@ -432,27 +432,47 @@ function toggleReminderExport(id,checked){if(checked)reminderExportSelection.add
 function downloadReminderPDF(mode){const visible=window.reminderVisibleRows||[];const rows=mode==='selected'?visible.filter(r=>reminderExportSelection.has(String(r.id))):visible;createListPDF(mode==='selected'?'Selected Reminders':'All Reminders',rows,'Company_Reminders_'+mode+'_'+new Date().toISOString().slice(0,10)+'.pdf',(r,i)=>[(i+1)+'. '+(r.title||'Reminder'),'Due: '+(r.at?new Date(r.at).toLocaleString():'Date not set')+' · Status: '+(r.done?'Completed':'Open'),'Company: '+(r.company||'')+(r.division?' / '+r.division:''),'Details: '+(r.text||'—')]);}
 function selectHistoryExports(all){historyExportSelection.clear();if(all)window.historyExportEntries.forEach(h=>historyExportSelection.add(String(h.exportKey)));renderHistoryEntries();}
 function toggleHistoryExport(id,checked){if(checked)historyExportSelection.add(String(id));else historyExportSelection.delete(String(id));const c=$('historyExportCount');if(c)c.textContent=historyExportSelection.size+' selected';}
-function openHistoryRecord(exportKey){
- const h=(window.historyExportEntries||[]).find(x=>String(x.exportKey)===String(exportKey));
- if(!h)return;
- if(h.historyType==="task"){
-  const t=tasks.find(x=>String(x.id)===String(h.task_id));
-  if(!t){alert("This task is no longer available (it may have been deleted or moved out of the current data). Its history entry is still preserved.");return;}
-  toggleHistoryPanel(false);
-  openSearchResult(t.id);
-  if(t.taskType==="HR"||t.category==="Employment, Recruitment & HR Documentation")openHRTaskDetails(t.id);
-  return;
- }
- const r=standaloneReminders.find(x=>String(x.id)===String(h.reminder_id));
- if(r){toggleHistoryPanel(false);openNotificationReminder(String(r.id));return;}
- const taskReminder=tasks.find(t=>String("task-"+t.id)===String(h.reminder_id));
- if(taskReminder?.reminder){toggleHistoryPanel(false);openNotificationReminder("task-"+taskReminder.id);return;}
- alert("This reminder is no longer available (it may have been deleted). The history entry remains available.");
+function showHistoryRecordDetails(h,kind){
+ const old=document.getElementById("historyRecordDetailsModal");old?.remove();
+ const backdrop=document.createElement("div");backdrop.id="historyRecordDetailsModal";backdrop.className="hr-task-modal-backdrop";
+ const panel=document.createElement("section");panel.className="hr-task-modal";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");
+ const head=document.createElement("header");head.className="hr-task-modal-head";const title=document.createElement("div");const eyebrow=document.createElement("div");eyebrow.className="eyebrow";eyebrow.textContent=kind==="task"?"TASK HISTORY":"REMINDER HISTORY";const h2=document.createElement("h2");h2.textContent=h.displayName||h.task_name||h.reminder_name||"History record";title.append(eyebrow,h2);const closeBtn=document.createElement("button");closeBtn.type="button";closeBtn.className="secondary";closeBtn.textContent="✕";closeBtn.setAttribute("aria-label","Close");head.append(title,closeBtn);
+ const content=document.createElement("div");content.className="hr-task-modal-content";
+ const add=(label,value)=>{const row=document.createElement("div");row.className="hr-task-detail-row";const b=document.createElement("b");b.textContent=label;const v=document.createElement("div");v.textContent=String(value??"—");row.append(b,v);content.append(row)};
+ add("Action",h.action);add("Date",h.changed_at?new Date(h.changed_at).toLocaleString():"Not recorded");add("Company",h.company);add(kind==="task"?"Task ID":"Reminder ID",kind==="task"?h.task_id:h.reminder_id);add("Details",h.details||"No additional details");
+ const footer=document.createElement("footer");const done=document.createElement("button");done.type="button";done.className="gtc-primary";done.textContent="Close";footer.append(done);panel.append(head,content,footer);backdrop.append(panel);document.body.append(backdrop);
+ const close=()=>backdrop.remove();closeBtn.onclick=done.onclick=close;backdrop.addEventListener("click",e=>{if(e.target===backdrop)close()});document.addEventListener("keydown",function escHistory(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",escHistory)}},{once:true});
 }
+function openHistoryRecord(exportKey){
+ const h=(window.historyExportEntries||[]).find(x=>String(x.exportKey)===String(exportKey));if(!h)return;
+ const closeHistory=()=>{if(typeof toggleHistoryPanel==="function")toggleHistoryPanel(false)};
+ if(h.historyType==="task"){
+  const id=String(h.task_id??"");const t=tasks.find(x=>String(x.id)===id);
+  if(t){
+   closeHistory();
+   if(typeof window.gtcNavigateTasks==="function")window.gtcNavigateTasks();
+   openSearchResult(t.id);
+   if(t.taskType==="HR"||t.category==="Employment, Recruitment & HR Documentation)openHRTaskDetails(t.id);
+   return;
+  }
+  const archived=(deletedTasks||[]).find(x=>String(x.id)===id);
+  closeHistory();showHistoryRecordDetails({...h,displayName:archived?.task||h.displayName,details:[h.details,archived?.notes].filter(Boolean).join("\n\n")}, "task");return;
+ }
+ const reminderId=String(h.reminder_id??"");
+ const r=standaloneReminders.find(x=>String(x.id)===reminderId);
+ if(r){closeHistory();if(typeof window.gtcNavigateReminders==="function")window.gtcNavigateReminders();openNotificationReminder(String(r.id));return;}
+ const taskReminder=tasks.find(t=>String("task-"+t.id)===reminderId);
+ if(taskReminder?.reminder){closeHistory();if(typeof window.gtcNavigateTasks==="function")window.gtcNavigateTasks();openSearchResult(taskReminder.id);openNotificationReminder("task-"+taskReminder.id);return;}
+ const archivedReminder=deletedReminders?.find(x=>String(x.id)===reminderId);
+ const archivedTaskReminder=(deletedTasks||[]).find(t=>String("task-"+t.id)===reminderId);
+ closeHistory();showHistoryRecordDetails({...h,displayName:archivedReminder?.title||archivedTaskReminder?.task||h.displayName,details:[h.details,archivedReminder?.text,archivedTaskReminder?.reminder?.text].filter(Boolean).join("\n\n")},"reminder");
+}
+window.openHistoryRecord=openHistoryRecord;
 function renderHistoryEntries(){
  const box=$('taskHistoryList'),allEntries=window.historyExportEntries||[],q=($('historyTextSearch')?.value||"").trim().toLocaleLowerCase(),entries=q?allEntries.filter(h=>[h.action,h.displayName,h.company,h.details,h.historyType,h.task_id,h.reminder_id,h.changed_at,new Date(h.changed_at).toLocaleString()].some(v=>String(v??"").toLocaleLowerCase().includes(q))):allEntries;
  const counter=$('historyFilteredCount');if(counter)counter.textContent=q?entries.length+" of "+allEntries.length+" changes match your search":"";
- box.innerHTML=entries.length?entries.map(h=>'<div class="update-entry"><label class="inline-check noprint"><input type="checkbox" data-key="'+esc(h.exportKey)+'" '+(historyExportSelection.has(String(h.exportKey))?'checked':'')+' onchange="toggleHistoryExport(this.dataset.key,this.checked)"> Select for PDF</label><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button type="button" class="history-jump" onclick="openHistoryRecord(this.dataset.key)" data-key="'+esc(h.exportKey)+'" title="Open original task or reminder">'+esc(h.action)+' <span aria-hidden="true">↗</span></button><span class="when">'+esc(new Date(h.changed_at).toLocaleString())+'</span></div><p style="margin:5px 0"><b>'+esc(h.displayName)+'</b></p><div class="meta"><span>🏢 '+esc(h.company||'')+'</span><span>'+(h.historyType==='task'?'Task #'+esc(String(h.task_id??'')):'Reminder #'+esc(String(h.reminder_id??'')))+'</span></div><p>'+esc(h.details||'')+'</p></div>').join(''):'<p class="muted">No task or reminder changes found for this period.</p>';
+ box.innerHTML=entries.length?entries.map(h=>'<div class="update-entry"><label class="inline-check noprint"><input type="checkbox" data-key="'+esc(h.exportKey)+'" '+(historyExportSelection.has(String(h.exportKey))?'checked':'')+' onchange="toggleHistoryExport(this.dataset.key,this.checked)"> Select for PDF</label><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button type="button" class="history-jump"  data-key="'+esc(h.exportKey)+'" title="Open original task or reminder">'+esc(h.action)+' <span aria-hidden="true">↗</span></button><span class="when">'+esc(new Date(h.changed_at).toLocaleString())+'</span></div><p style="margin:5px 0"><b>'+esc(h.displayName)+'</b></p><div class="meta"><span>🏢 '+esc(h.company||'')+'</span><span>'+(h.historyType==='task'?'Task #'+esc(String(h.task_id??'')):'Reminder #'+esc(String(h.reminder_id??'')))+'</span></div><p>'+esc(h.details||'')+'</p></div>').join(''):'<p class="muted">No task or reminder changes found for this period.</p>';
+ if(!box.dataset.historyLinksBound){box.dataset.historyLinksBound="true";box.addEventListener("click",e=>{const button=e.target.closest(".history-jump");if(!button)return;e.preventDefault();e.stopPropagation();openHistoryRecord(button.dataset.key);});}
  const c=$('historyExportCount');if(c)c.textContent=historyExportSelection.size+' selected';
 }
 function downloadHistoryPDF(mode){const rows=mode==='selected'?window.historyExportEntries.filter(h=>historyExportSelection.has(String(h.exportKey))):window.historyExportEntries;createListPDF(mode==='selected'?'Selected Task & Reminder History':'All Task & Reminder History',rows,'Company_History_'+mode+'_'+new Date().toISOString().slice(0,10)+'.pdf',(h,i)=>[(i+1)+'. '+(h.action||'Change')+' · '+(h.displayName||'Record'),'Date: '+(h.changed_at?new Date(h.changed_at).toLocaleString():''),'Type: '+(h.historyType==='task'?'Task':'Reminder')+' · Company: '+(h.company||''),'Record: '+(h.historyType==='task'?'Task #'+(h.task_id??''):'Reminder #'+(h.reminder_id??'')),'Details: '+(h.details||'—')]);}
@@ -750,7 +770,7 @@ function renderTabs(){
  host.innerHTML=base.map(c=>{
   const divisions=c==="SiTech"?["All divisions","AlMakan Elevators & Escalators","Restaurants","Non-Core Business"]:c==="Shadows"?["All divisions","SSOMCO"]:[];
   return '<div class="company-menu-group"><button type="button" data-company="'+esc(c)+'" class="'+(activeCompany===c?'active':'')+'">'+esc(c)+'</button>'+ (divisions.length?'<button type="button" class="company-menu-arrow" data-arrow="'+esc(c)+'" aria-label="Show '+esc(c)+' subdivisions" aria-expanded="false">▾</button><div class="company-menu-dropdown">'+divisions.map(d=>'<button type="button" data-division="'+esc(d)+'" data-parent="'+esc(c)+'" class="'+(activeCompany===c&&activeDivision===d?'active':'')+'">'+esc(d)+'</button>').join("")+'</div>':"")+'</div>';
- }).join("")+'<button type="button" data-task-view="HR" class="hr-tab '+(taskView==="HR"?"active":"")+'">H.R</button>';
+ }).join("")+'<button type="button" data-task-view="HR" class="hr-tab '+(taskView==="HR"?"active":"")+'">H.R</button><button type="button" data-person-task-view="true" class="hr-tab">Task list by Persons</button>';
  host.querySelectorAll("[data-company]").forEach(b=>b.onclick=()=>{activeCompany=b.dataset.company;activeDivision="All divisions";taskView="All";render()});
  host.querySelectorAll("[data-arrow]").forEach(b=>b.onclick=e=>{
   e.preventDefault();e.stopPropagation();
@@ -761,6 +781,7 @@ function renderTabs(){
  });
  host.querySelectorAll("[data-division]").forEach(b=>b.onclick=()=>{activeCompany=b.dataset.parent;activeDivision=b.dataset.division;taskView="All";render()});
  const hr=host.querySelector("[data-task-view]");if(hr)hr.onclick=()=>setTaskView("HR");
+ const people=host.querySelector("[data-person-task-view]");if(people)people.onclick=()=>openTaskListByPersons();
 }
 function setCompany(c){activeCompany=c;activeDivision="All divisions";render();}
 function setTaskView(v){taskView=v;render();(v==="HR"?$("hrManagement"):$("taskLists")).scrollIntoView({behavior:"smooth",block:"start"});}
@@ -785,6 +806,61 @@ function renderHRManagement(){
  html+=items.sort((a,b)=>taskCreatedTime(b)-taskCreatedTime(a)).map(t=>{const updates=t.updates||[],latest=updates[updates.length-1];return `<div class="task task-${statusClass(t.status)} ${selected.has(t.id)?"selected":""} hr-task-clickable" data-id="${t.id}" onclick="openHRTaskDetails(${t.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openHRTaskDetails(${t.id})}"><div class="lefttools" onclick="event.stopPropagation()"><input type="checkbox" aria-label="Select H.R task" ${selected.has(t.id)?"checked":""} onchange="toggleSelect(${t.id},this.checked)"></div><div><b>${highlightTaskSearch(t.task)}</b><div class="meta"><span>${highlightTaskSearch(t.date||"No date")}</span><span class="pill progress">H.R</span><span class="pill ${statusClass(t.status)}">${highlightTaskSearch(t.status)}</span><span>${highlightTaskSearch(displayDivisionName(t))}</span></div>${t.notes?`<div class="tasknotes"><b>Notes:</b><br>${highlightTaskSearch(t.notes)}</div>`:""}${latest?`<div class="tasknotes"><b>Recent update:</b> ${highlightTaskSearch(latest.text||"Status updated")}</div>`:'<div class="muted">No updates yet</div>'}</div><div class="actions" onclick="event.stopPropagation()"><button class="orange small" onclick="queueTaskMove(${t.id})">Move H.R task</button><button class="secondary small" onclick="queueHRPersonalMove(${t.id})">🔒 Move to Personal</button><button class="secondary small" onclick="editTask(${t.id})">Edit</button></div></div>`}).join("");
  });$("hrCompanyLists").innerHTML=html||'<p class="muted">No H.R tasks yet. Add a task and select H.R task as its section.</p>';
 }
+
+// Task list grouped by assigned person. A task assigned to multiple people is
+// intentionally included in each person's group and in that person's PDF.
+function taskAssignedPeople(t){
+ const raw=t.assignedPersons??t.assignees??t.assignedTo??t.assigned;
+ let values=Array.isArray(raw)?raw:[raw];
+ const people=values.flatMap(v=>String(v??"").split(/\\s*(?:;|,|\\/|\\n|\\s&\\s|\\s+and\\s+)\\s*/i)).map(v=>v.trim()).filter(Boolean);
+ return [...new Set(people)].length?[...new Set(people)]:["Unassigned"];
+}
+function personTaskStatus(t){return isTaskOverdue(t)?"Overdue":(t.status||"Pending");}
+function getPersonTaskRows(){
+ const person=$("personTaskPerson")?.value||"All persons",status=$("personTaskStatus")?.value||"all",company=$("personTaskCompany")?.value||"all",q=($("personTaskSearch")?.value||"").trim().toLocaleLowerCase();
+ const rows=[];
+ tasks.filter(t=>(company==="all"||companyName(t)===company)).forEach(t=>{
+  const people=taskAssignedPeople(t);
+  people.forEach(p=>{
+   if(person!=="All persons"&&p!==person)return;
+   const state=personTaskStatus(t);if(status!=="all"&&state!==status)return;
+   const searchable=[p,t.task,t.notes,companyName(t),divisionName(t),t.status,t.date,t.priority].map(v=>String(v??"")).join(" ").toLocaleLowerCase();
+   if(q&&!searchable.includes(q))return;
+   rows.push({...t,reportPerson:p,reportStatus:state});
+  });
+ });
+ return rows.sort((a,b)=>a.reportPerson.localeCompare(b.reportPerson)||taskCreatedTime(b)-taskCreatedTime(a));
+}
+function downloadPersonTaskRows(rows,person){
+ if(!rows.length){alert("No tasks match this person's selected filters.");return;}
+ const label=person||"All_Persons",safe=String(label).replace(/[^a-z0-9_-]+/gi,"_").slice(0,60);
+ createListPDF("Task List by Person · "+(person||"All persons"),rows,"Tasks_"+safe+"_"+new Date().toISOString().slice(0,10)+".pdf",(t,i)=>[
+  (i+1)+". "+(t.task||"Untitled task"),"Person: "+(t.reportPerson||taskAssignedPeople(t).join(", ")),"Company: "+companyName(t)+(divisionName(t)?" / "+displayDivisionName(t):""),"Status: "+(t.reportStatus||personTaskStatus(t))+" · Due: "+(t.date||"No due date"),"Priority: "+(t.priority||"Not set"),"Notes: "+(t.notes||"—"),"Latest update: "+((t.updates||[]).slice(-1)[0]?.text||"—")
+ ]);
+}
+function refreshPersonTaskPeople(){
+ const select=$("personTaskPerson");if(!select)return;const previous=select.value;
+ const people=[...new Set(tasks.flatMap(taskAssignedPeople))].sort((a,b)=>a.localeCompare(b));
+ select.innerHTML=['<option value="All persons">All persons</option>',...people.map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>')].join("");
+ select.value=people.includes(previous)?previous:"All persons";
+}
+function renderTaskListByPersons(){
+ const host=$("personTaskResults");if(!host)return;
+ refreshPersonTaskPeople();
+ const rows=getPersonTaskRows(),groups=new Map();
+ rows.forEach(t=>{if(!groups.has(t.reportPerson))groups.set(t.reportPerson,[]);groups.get(t.reportPerson).push(t)});
+ const counts={Completed:0,"In Progress":0,Pending:0,Overdue:0};rows.forEach(t=>counts[t.reportStatus]=(counts[t.reportStatus]||0)+1);
+ const summary=$("personTaskSummary");if(summary)summary.textContent=rows.length+" task assignment(s) · "+groups.size+" person(s) · "+counts.Completed+" completed · "+counts["In Progress"]+" in progress · "+counts.Pending+" pending · "+counts.Overdue+" overdue";
+ const escText=v=>esc(String(v??""));
+ host.innerHTML=groups.size?[...groups.entries()].map(([person,items])=>'<section class="person-task-group"><header><div><h3>'+escText(person)+'</h3><span class="muted">'+items.length+' task(s)</span></div><button type="button" class="secondary small" data-person-download="'+escText(person)+'">Download this person's PDF</button></header><div class="person-task-items">'+items.map(t=>'<article class="person-task-row"><div class="person-task-main"><button type="button" class="person-task-open" data-task-id="'+escText(t.id)+'">'+escText(t.task||"Untitled task")+'</button><div class="meta"><span>'+escText(companyName(t))+(divisionName(t)?" / "+escText(displayDivisionName(t)):"")+'</span><span class="pill '+(t.reportStatus==="Overdue"?"overdue":statusClass(t.status))+'">'+escText(t.reportStatus)+'</span><span>Due: '+escText(t.date||"No date")+'</span></div><div class="person-task-latest">'+(t.notes?'<span>'+escText(t.notes)+'</span>':'')+((t.updates||[]).length?'<span><b>Latest update:</b> '+escText(t.updates[t.updates.length-1].text||"Status updated")+'</span>':'')+'</div></div></article>').join("")+'</div></section>').join(""):'<div class="person-task-empty">No tasks match these filters. Try another person, company or status.';
+ const all=$("personTaskDownloadAll");if(all)all.disabled=!rows.length;
+ if(!host.dataset.personTaskBound){host.dataset.personTaskBound="true";host.addEventListener("click",e=>{
+  const download=e.target.closest("[data-person-download]");if(download){const person=download.dataset.personDownload;downloadPersonTaskRows(getPersonTaskRows().filter(t=>t.reportPerson===person),person);return;}
+  const open=e.target.closest("[data-task-id]");if(open){const id=open.dataset.taskId;openSearchResult(id);const t=tasks.find(x=>String(x.id)===String(id));if(t&&(t.taskType==="HR"||t.category==="Employment, Recruitment & HR Documentation"))openHRTaskDetails(t.id);}
+ });}
+}
+function openTaskListByPersons(){if(typeof window.gtcNavigatePersons==="function")window.gtcNavigatePersons();renderTaskListByPersons();}
+
 function clearActiveTaskSearch(){const input=$("search");input.value="";searchSuggestionsDismissed=true;const suggestions=$("searchResults");if(suggestions)suggestions.style.display="none";render();input.focus()}
 function syncActiveSearchNotice(){const term=$("search").value.trim();const notice=$("activeSearchNotice");if(!notice)return;notice.style.display=term?"flex":"none";$("activeSearchTerm").textContent=term;}
 function render(){updateSelectionToggle();renderMasterActivity();syncActiveSearchNotice();metrics();renderTabs();$("hrManagement").style.display=taskView==="HR"?"block":"none";$("taskLists").style.display=taskView==="HR"?"none":"block";renderHRManagement();let arr=visibleTasks();let html="";let n=0;
