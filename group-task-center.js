@@ -1,5 +1,6 @@
 function executiveLineIcon(label){
  const paths={
+ "Task list by Persons":'<circle cx="9" cy="8" r="3"/><circle cx="18" cy="9" r="2.5"/><path d="M3 21v-2a6 6 0 0 1 12 0v2m1-6a5 5 0 0 1 5 5v1"/>',
  "Overview":'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
  "Tasks":'<path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/>',
  "Overdue tasks":'<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3h.01"/>',
@@ -30,7 +31,7 @@ const mk=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=
 let current="Overview",observer,updateQueued=false;
 const items=[
 ["WORKSPACE",[
-["Overview","▦","#6058dc"],["Tasks","▤","#3d79bc"],["Overdue tasks","⚠","#d94c4c"],["Reminders","♧","#db931b"],["Updates","🔔","#6651be"],["Requests","📨","#df8738"],["History","◷","#3675da"],["Download reports","↓","#24a770"]]],
+["Overview","▦","#6058dc"],["Tasks","▤","#3d79bc"],["Task list by Persons","♙","#a9824f"],["Overdue tasks","⚠","#d94c4c"],["Reminders","♧","#db931b"],["Updates","🔔","#6651be"],["Requests","📨","#df8738"],["History","◷","#3675da"],["Download reports","↓","#24a770"]]],
 ["COMPANIES",[
 ["SiTech","✣","#356cc7"],["TradeWell","♢","#0aa696"],["Shadows","☂","#8050ce"],["Al-Kawashif","▥","#eb7733"],["H.R.","♙","#a845c3"],["General Tasks","▣","#66768d"]]],
 ["APP",[["Desktop app","▱","#0c92bc"]]],
@@ -42,7 +43,8 @@ function nav(label){
  const isOverview=label==="Overview";
  const isReminder=label==="Reminders";
  const isHistory=label==="History";
- const isTask=!isOverview&&!isReminder&&!isHistory;
+ const isPersonList=label==="Task list by Persons";
+ const isTask=!isOverview&&!isReminder&&!isHistory&&!isPersonList;
  const main=$("appShell")?.querySelector("main");
  if(main)main.classList.toggle("gtc-reminders-page",isReminder);
  if(main)main.classList.toggle("gtc-history-page",isHistory);
@@ -50,6 +52,7 @@ function nav(label){
  const toolbar=document.querySelector("#appShell main .toolbar");
  if(toolbar)toolbar.classList.toggle("gtc-section-hidden",!isTask);
  ["taskLists","hrManagement"].forEach(id=>{const e=$(id);if(e)e.classList.toggle("gtc-tasks-hidden",!isTask)});
+ const peoplePage=$("personTaskPage");if(peoplePage)peoplePage.style.display=isPersonList?"block":"none";
  if(!isOverview&&!isTask){/* The original panels control their own visibility. */}
  const hist=$("historySection"),rem=$("remindersSection");
  if(isHistory){invoke("toggleRemindersPanel",false);invoke("toggleHistoryPanel",true)}
@@ -63,6 +66,7 @@ function nav(label){
  if(["SiTech","TradeWell","Shadows","Al-Kawashif","General Tasks"].includes(label)){
  const b=[...document.querySelectorAll("#companyTabs [data-company]")].find(b=>b.getAttribute("data-company")===label);if(b)b.click();
  }
+ if(isPersonList)invoke("renderTaskListByPersons");
  if(isOverview)invoke("metrics");
  updateWidgets();
  if(isReminder)requestAnimationFrame(()=>$("remindersSection")?.scrollIntoView({block:"start"}));
@@ -176,6 +180,13 @@ function createTopbar(root){
  const add=mk("button","gtc-primary","+ New task");add.addEventListener("click",()=>{nav("Tasks");invoke("newTask");const e=$("editor");if(e)e.scrollIntoView({behavior:"smooth",block:"start"})});bar.append(add);
  root.prepend(bar);
 }
+function createPersonTaskPage(main){
+ const page=mk("section","person-task-page");page.id="personTaskPage";
+ page.innerHTML='<h2>Task list by Persons</h2><p class="muted">Tasks are grouped by assigned person. If a task is assigned to more than one person, it appears in each person list.</p><div class="person-task-controls"><label>Person<select id="personTaskPerson"><option>All persons</option></select></label><label>Task status<select id="personTaskStatus"><option value="all">All statuses</option><option value="Completed">Completed</option><option value="In Progress">In progress</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option></select></label><label>Company<select id="personTaskCompany"><option value="all">All companies</option><option>SiTech</option><option>TradeWell</option><option>Shadows</option><option>Al-Kawashif</option><option>General Tasks</option></select></label><label>Search<input id="personTaskSearch" type="search" placeholder="Search task, notes or person"></label></div><div class="person-task-actions"><button type="button" class="gtc-primary" id="personTaskDownloadAll">Download filtered PDF</button></div><div id="personTaskSummary" class="person-task-summary" aria-live="polite"></div><div id="personTaskResults"></div>';
+ const before=main.querySelector("#taskLists");if(before)main.insertBefore(page,before);else main.append(page);
+ ["personTaskPerson","personTaskStatus","personTaskCompany","personTaskSearch"].forEach(id=>{const el=$(id);if(el)el.addEventListener(id==="personTaskSearch"?"input":"change",()=>{if(typeof window.renderTaskListByPersons==="function")window.renderTaskListByPersons()})});
+ $("personTaskDownloadAll")?.addEventListener("click",()=>{if(typeof window.getPersonTaskRows==="function"&&typeof window.downloadPersonTaskRows==="function")window.downloadPersonTaskRows(window.getPersonTaskRows(),"All_Persons")});
+}
 function createOverview(main){
  const overview=mk("section","gtc-overview");overview.id="gtcOverview";
  const summary=main.querySelector(".summary");if(summary)overview.append(summary);
@@ -252,7 +263,7 @@ function updateWidgets(){
 function init(){
  if(!$("appShell")||!document.querySelector("#appShell main")||$("gtcOverview"))return;
  const root=$("appShell"),main=root.querySelector("main");
- createSidebar(root);createTopbar(root);createOverview(main);
+ createSidebar(root);createTopbar(root);createOverview(main);createPersonTaskPage(main);
  // Move the existing history panel into the dashboard content area. This
  // preserves original filters, pagination, PDF export and record handlers.
  const history=$("historySection");
@@ -269,5 +280,6 @@ function init(){
 }
 window.gtcNavigateReminders=()=>nav("Reminders");
 window.gtcNavigateTasks=()=>nav("Tasks");
+window.gtcNavigatePersons=()=>nav("Task list by Persons");
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
