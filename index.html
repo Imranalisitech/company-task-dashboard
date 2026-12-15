@@ -820,6 +820,8 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("keydown",e=>{
  if(e.key!=="Escape")return;
  if(!$("masterActivityPanel")?.hidden){toggleMasterActivity(false);return;}
+ if($("taskActionConfirm")?.style.display==="block"){closeTaskActionConfirm();return;}
+ if($("taskActionBackdrop")?.style.display==="block"){closeTaskActionModal();return;}
  if(!$("updatePanel")?.hidden&&$("updatePanel")?.style.display!=="none"){closeUpdates();return;}
  closeCompanyDropdowns();
  const links=document.getElementById("gtcCompanyLinks");
@@ -1008,7 +1010,7 @@ function openStatusChangeModal(id,status){
  showTaskActionConfirm("Change task status",`<p>Task: <b>${esc(t.task)}</b></p><p>Current status: ${esc(t.status)}</p><p>New status: <b>${esc(status)}</b></p>`,"Confirm status",()=>setStatus(t.id,status));
 }
 function showTaskActionConfirm(title,body,confirmLabel,onConfirm){
- let back=$("taskActionBackdrop");if(!back){back=document.createElement("div");back.id="taskActionBackdrop";back.className="task-action-backdrop";document.body.appendChild(back);}
+ let back=$("taskActionBackdrop");if(!back){back=document.createElement("div");back.id="taskActionBackdrop";back.className="task-action-backdrop";back.addEventListener("click",()=>{closeTaskActionConfirm();closeTaskActionModal()});document.body.appendChild(back);}
  let panel=$("taskActionConfirm");if(!panel){panel=document.createElement("section");panel.id="taskActionConfirm";panel.className="task-action-modal task-action-confirm";document.body.appendChild(panel);}
  panel.innerHTML="";
  const h=document.createElement("h2");h.textContent=title;const content=document.createElement("div");content.innerHTML=body;
@@ -1944,4 +1946,4 @@ setInterval(refreshSharedData,10000);setInterval(loadMasterStatusRequests,15000)
 <div id="masterActivityWidget" class="master-activity-widget noprint">
 <button id="masterActivityButton" type="button" onclick="toggleMasterActivity()" title="Latest task and reminder updates">🔔 Updates <span id="masterActivityCount">0</span></button>
 <div id="masterActivityPanel" class="master-activity-panel" hidden><div class="master-activity-head"><b>Latest updates</b><button type="button" onclick="toggleMasterActivity(false)">✕</button></div><div id="masterActivityItems"></div></div>
-</div><link rel="stylesheet" href="/theme-plum-teal.css?v=20261117"><link rel="stylesheet" href="/group-task-center.css?v=20261118searchfix"><script defer src="/group-task-center.js?v=20261215allactions"></script><script defer src="/date-display.js?v=20261118b"></script><script defer src="/kpi-interactions.js?v=20261118a"></script><script defer src="/live-clock.js?v=20261118a"></script><script defer src="/sidebar-technology.js?v=20261118a"></script><script defer src="/main-background-waves.js?v=20261118a"></script><script defer src="/search-overlay.js?v=20261118a"></script><script defer src="/report-print.js?v=20261122c"></script><script defer src="/notification-controls.js?v=20261122notify1"></script></body></html>
+</div><link rel="stylesheet" href="/theme-plum-teal.css?v=20261117"><link rel="stylesheet" href="/group-task-center.css?v=20261118searchfix"><script defer src="/group-task-center.js?v=20261215allactions2"></script><script defer src="/date-display.js?v=20261118b"></script><script defer src="/kpi-interactions.js?v=20261118a"></script><script defer src="/live-clock.js?v=20261118a"></script><script defer src="/sidebar-technology.js?v=20261118a"></script><script defer src="/main-background-waves.js?v=20261118a"></script><script defer src="/search-overlay.js?v=20261118a"></script><script defer src="/report-print.js?v=20261122c"></script><script defer src="/notification-controls.js?v=20261122notify1"></script></body></html>
