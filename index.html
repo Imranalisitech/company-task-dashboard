@@ -660,25 +660,42 @@ function checkTaskDueNotifications(){
 function masterActivityEvents(){
  const entries=[];
  const dateNum=v=>{const n=typeof v==="number"?v:Date.parse(String(v||""));return Number.isFinite(n)?n:0};
- tasks.forEach(t=>(t.updates||[]).forEach((u,i)=>entries.push({key:"task:"+t.id+":"+i+":"+String(u.date||""),title:t.task,body:u.text||"Task updated",company:companyName(t),date:u.date||"",ts:dateNum(u.date),type:"task",id:t.id})));
- standaloneReminders.forEach(r=>(r.updates||[]).forEach((u,i)=>entries.push({key:"reminder:"+r.id+":"+i+":"+String(u.date||""),title:r.title,body:u.text||"Reminder updated",company:r.company||"",date:u.date||"",ts:dateNum(u.date),type:"reminder",id:r.id})));
+ tasks.forEach(t=>(t.updates||[]).forEach((u,i)=>entries.push({key:"task:"+t.id+":"+i+":"+String(u.date||""),title:t.task,body:u.text||"Task updated",company:companyName(t),date:u.date||"",ts:dateNum(u.date),type:"task",id:t.id,index:i})));
+ standaloneReminders.forEach(r=>(r.updates||[]).forEach((u,i)=>entries.push({key:"reminder:"+r.id+":"+i+":"+String(u.date||""),title:r.title,body:u.text||"Reminder updated",company:r.company||"",date:u.date||"",ts:dateNum(u.date),type:"reminder",id:r.id,index:i})));
  return [...upcomingTaskDueEvents().sort((a,b)=>a.days-b.days),...entries.sort((a,b)=>b.ts-a.ts).slice(0,100)];
 }
 function masterActivitySeen(){try{return new Set(JSON.parse(localStorage.getItem("master_activity_seen_v1")||"[]"))}catch(e){return new Set()}}
 function renderMasterActivity(){
  const btn=$("masterActivityCount"),panel=$("masterActivityPanel"),list=$("masterActivityItems");if(!btn||!panel||!list)return;
- const entries=masterActivityEvents().filter(x=>x.type!=="due"),seen=masterActivitySeen();const unread=entries.filter(x=>!seen.has(x.key)).length;
+ const entries=masterActivityEvents().filter(x=>x.type!=="due").sort((a,b)=>b.ts-a.ts),seen=masterActivitySeen(),unread=entries.filter(x=>!seen.has(x.key)).length;
  btn.textContent=unread;btn.style.display=unread?"inline-flex":"none";
  const sideCount=document.querySelector('.gtc-navitem[data-goto="Updates"] .gtc-count, .gtc-navitem[data-page="Updates"] .gtc-count');
  if(sideCount){sideCount.textContent=String(unread);sideCount.setAttribute("aria-label",unread+" unread updates");}
  if(panel.hidden)return;
  list.replaceChildren();
- if(!entries.length){list.textContent="No updates yet.";return;}
- entries.forEach(e=>{const b=document.createElement("button");b.type="button";b.className="master-activity-item"+(seen.has(e.key)?"":" unread");
- const title=document.createElement("strong");title.textContent=(e.type==="due"?"🚨 ":e.type==="task"?"📋 ":"⏰ ")+e.title;
- const body=document.createElement("span");body.textContent=e.body;
- const meta=document.createElement("small");meta.textContent=[e.company,e.date].filter(Boolean).join(" · ");
- b.append(title,body,meta);b.onclick=()=>{const now=masterActivitySeen();now.add(e.key);localStorage.setItem("master_activity_seen_v1",JSON.stringify([...now].slice(-500)));renderMasterActivity();toggleMasterActivity(false);if(e.type==="due"||e.type==="task")openSearchResult(e.id);else openNotificationReminder(e.id)};list.appendChild(b)});
+ if(!entries.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No task or reminder updates yet.";list.appendChild(empty);return;}
+ entries.forEach(e=>{
+  const row=document.createElement("article");row.className="master-activity-record update-entry"+(seen.has(e.key)?"":" unread");
+  row.dataset.updateKind=e.type==="task"?"task":"reminder-update";row.dataset.updateIndex=String(e.index??(e.type==="task"?tasks.find(x=>String(x.id)===String(e.id))?.updates?.findIndex(u=>String(u.date||"")===String(e.date)&&String(u.text||"")===String(e.body)):-1));
+  const title=document.createElement("strong");title.className="master-activity-title";title.textContent=(e.type==="task"?"Task update — ":"Reminder update — ")+e.title;
+  const body=document.createElement("p");body.className="saved-update-body";body.textContent=e.body||"Update";
+  const meta=document.createElement("small");meta.className="when";meta.textContent=[e.company,e.date].filter(Boolean).join(" · ");
+  const actions=document.createElement("div");actions.className="master-activity-actions";
+  const edit=document.createElement("button");edit.type="button";edit.className="secondary small saved-update-edit";edit.textContent="✎ Edit";edit.onclick=()=>{
+   if(e.type==="task")activeUpdate=e.id;else activeStandaloneReminderUpdateId=e.id;
+   beginSavedUpdateEdit(edit);
+  };
+  const open=document.createElement("button");open.type="button";open.className="secondary small";open.textContent=e.type==="task"?"Open task":"Open reminder";open.onclick=()=>{toggleMasterActivity(false);if(e.type==="task")openSearchResult(e.id);else openNotificationReminder(e.id)};
+  row.append(title,meta,body,actions);actions.append(edit,open);
+  if(e.type==="task"){
+   const t=tasks.find(x=>String(x.id)===String(e.id)),u=t?.updates?.[Number(row.dataset.updateIndex)];
+   const photos=document.createElement("div");photos.className="photos saved-update-photos";photos.innerHTML=u?.images?.length?attachmentGallery(u.images,"task",Number(row.dataset.updateIndex)):"";row.appendChild(photos);
+  }else{
+   const r=standaloneReminders.find(x=>String(x.id)===String(e.id)),u=r?.updates?.[Number(row.dataset.updateIndex)];
+   const photos=document.createElement("div");photos.className="photos saved-update-photos";photos.innerHTML=u?.images?.length?attachmentGallery(u.images,"reminder-update",Number(row.dataset.updateIndex)):"";row.appendChild(photos);
+  }
+  list.appendChild(row);
+ });
 }
 let masterStatusRequests=[];
 async function loadMasterStatusRequests(){
@@ -742,8 +759,27 @@ async function resolveMasterStatusRequest(r,decision){
   await loadMasterStatusRequests();render();renderReminders();
  }catch(e){alert("Could not process request: "+e.message)}
 }
+function ensureMasterActivityModal(){
+ const panel=$("masterActivityPanel"),widget=$("masterActivityWidget");if(!panel||!widget)return null;
+ let overlay=$("masterActivityBackdrop");
+ if(!overlay){overlay=document.createElement("div");overlay.id="masterActivityBackdrop";overlay.className="master-activity-backdrop";overlay.addEventListener("click",()=>toggleMasterActivity(false));document.body.appendChild(overlay);}
+ if(panel.parentElement!==document.body)document.body.appendChild(panel);
+ panel.classList.add("master-activity-modal");
+ return {panel,overlay};
+}
 function toggleMasterActivity(force){
- const panel=$("masterActivityPanel");if(!panel)return;panel.hidden=typeof force==="boolean"?!force:!panel.hidden;if(!panel.hidden)toggleMasterRequests(false);renderMasterActivity();
+ const parts=ensureMasterActivityModal();if(!parts)return;
+ const {panel,overlay}=parts;
+ const open=typeof force==="boolean"?force:panel.hidden;
+ panel.hidden=!open;overlay.hidden=!open;overlay.style.display=open?"block":"none";
+ if(open){
+  toggleMasterRequests(false);
+  const entries=masterActivityEvents().filter(x=>x.type!=="due");
+  const seen=masterActivitySeen();entries.forEach(e=>seen.add(e.key));
+  try{localStorage.setItem("master_activity_seen_v1",JSON.stringify([...seen].slice(-500)))}catch(e){}
+  renderMasterActivity();
+  document.body.classList.add("activity-modal-open");
+ }else{document.body.classList.remove("activity-modal-open");}
 }
 function closeCompanyDropdowns(){
  document.querySelectorAll("#companyTabs .company-menu-group.expanded").forEach(group=>{
