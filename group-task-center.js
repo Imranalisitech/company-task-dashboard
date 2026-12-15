@@ -44,7 +44,8 @@ function nav(label){
  const isReminder=label==="Reminders";
  const isHistory=label==="History";
  const isPersonList=label==="Task list by Persons";
- const isTask=!isOverview&&!isReminder&&!isHistory&&!isPersonList;
+ const isUpdates=label==="Updates";
+ const isTask=!isOverview&&!isReminder&&!isHistory&&!isPersonList&&!isUpdates;
  const main=$("appShell")?.querySelector("main");
  if(main)main.classList.toggle("gtc-reminders-page",isReminder);
  if(main)main.classList.toggle("gtc-history-page",isHistory);
@@ -67,6 +68,7 @@ function nav(label){
  if(["SiTech","TradeWell","Shadows","Al-Kawashif","General Tasks"].includes(label)){
  const b=[...document.querySelectorAll("#companyTabs [data-company]")].find(b=>b.getAttribute("data-company")===label);if(b)b.click();
  }
+ if(isUpdates)invoke("toggleMasterActivity",true);else invoke("toggleMasterActivity",false);
  if(isPersonList)invoke("renderTaskListByPersons");
  if(isOverview)invoke("metrics");
  updateWidgets();
