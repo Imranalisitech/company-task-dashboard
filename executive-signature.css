@@ -395,3 +395,22 @@ body .toolbar{overflow:visible!important}
 .person-task-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:850px){.person-task-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.person-task-controls{grid-template-columns:1fr}.person-task-page{padding:14px}.person-task-group>header{align-items:flex-start;flex-direction:column}}
+
+/* Executive Signature — Updates modal */
+.master-activity-backdrop{position:fixed;inset:0;background:rgba(25,20,16,.58);z-index:99990}
+.master-activity-modal{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(860px,calc(100vw - 32px))!important;max-height:min(86vh,900px)!important;overflow:hidden!important;z-index:99999!important;background:var(--surface,#fff)!important;border:1px solid var(--border,#e6dfd5)!important;border-radius:4px!important;padding:0!important;box-shadow:0 18px 55px rgba(0,0,0,.22)!important}
+.master-activity-modal .master-activity-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:18px 22px;background:var(--surface,#fff);border-bottom:1px solid var(--border,#e6dfd5);font-family:Georgia,serif;font-size:20px}
+.master-activity-modal #masterActivityItems{max-height:calc(86vh - 72px);overflow:auto;padding:12px 20px 22px}
+.master-activity-record{display:block;padding:15px 4px;border-bottom:1px solid var(--border,#e6dfd5);background:transparent!important;color:var(--ink,#1f1a16)!important}
+.master-activity-record.unread{border-left:3px solid var(--accent,#a9824f);padding-left:12px}
+.master-activity-title{display:block;color:var(--ink,#1f1a16);font-weight:700;margin-bottom:5px}
+.master-activity-record .when{display:block;color:var(--muted,#6f655c);font-size:12px;margin-bottom:7px}
+.master-activity-record .saved-update-body{white-space:pre-wrap;color:var(--ink,#1f1a16);margin:5px 0 10px}
+.master-activity-actions{display:flex;gap:8px;flex-wrap:wrap}
+.master-activity-actions button{min-height:32px}
+.master-activity-record .saved-update-editor{margin-top:12px;padding:14px;background:var(--bg,#f7f4ef);border:1px solid var(--border,#e6dfd5)}
+.master-activity-record .saved-update-editor textarea{width:100%;min-height:110px;background:#fff;color:var(--ink,#1f1a16)}
+.master-activity-record .saved-update-attachments{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.master-activity-record .saved-update-photo-toolbar,.master-activity-record .saved-update-editor-buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+body.activity-modal-open{overflow:hidden}
+@media(max-width:600px){.master-activity-modal{width:calc(100vw - 16px)!important;max-height:92vh!important}.master-activity-modal #masterActivityItems{max-height:calc(92vh - 72px);padding:10px 14px}}
