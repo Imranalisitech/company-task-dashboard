@@ -645,16 +645,25 @@ function renderSearchResults(){
  box.style.display="block";
 }
 function openSearchResult(id){
- const task=tasks.find(t=>Number(t.id)===Number(id));if(!task)return;
+ const task=tasks.find(t=>String(t.id)===String(id));if(!task){console.warn("Task could not be found for history link",id);return;}
  activeCompany=companyName(task);
  activeDivision="All divisions";
- taskView=(task.taskType==="HR"||task.category==="Employment, Recruitment & HR Documentation")?"HR":"All";
- $("search").value="";
- $("statusFilter").value="all";
- searchSuggestionsDismissed=true;
+ const isHR=task.taskType==="HR"||task.category==="Employment, Recruitment & HR Documentation";
+ taskView=isHR?"HR":"All";
+ $("search").value="";$("statusFilter").value="all";searchSuggestionsDismissed=true;
  render();
- const target=document.querySelector('.task[data-id="'+Number(id)+'"]');
- if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("search-target");setTimeout(()=>target.classList.remove("search-target"),2200);}
+ requestAnimationFrame(()=>{
+  const target=[...document.querySelectorAll(".task[data-id]")].find(el=>String(el.dataset.id)===String(task.id));
+  if(isHR){openHRTaskDetails(task.id);return;}
+  if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("search-target");setTimeout(()=>target.classList.remove("search-target"),2600);}
+  else{
+   // Keep the destination visible even if a task is hidden by a secondary view filter.
+   $("statusFilter").value="all";render();
+   const retry=[...document.querySelectorAll(".task[data-id]")].find(el=>String(el.dataset.id)===String(task.id));
+   if(retry){retry.scrollIntoView({behavior:"smooth",block:"center"});retry.classList.add("search-target");setTimeout(()=>retry.classList.remove("search-target"),2600);}
+   else console.warn("Task is not currently rendered",task.id);
+  }
+ });
 }
 function metrics(){let overview=document.getElementById("gtcOverview");let overviewAll=!!overview&&!overview.hidden;let scope=overviewAll?tasks:visibleTasks(),n=scope.length,d=scope.filter(t=>t.status==="Completed").length,i=scope.filter(t=>t.status==="In Progress").length,p=scope.filter(t=>t.status==="Pending").length,r=n?Math.round(d/n*100):0;
 $("overdue").textContent=scope.filter(isTaskOverdue).length;$("total").textContent=n;$("done").textContent=d;$("progress").textContent=i;$("pending").textContent=p;$("rate").textContent=r+"%";$("donutLabel").textContent=r+"%";$("ld").textContent=d;$("li").textContent=i;$("lp").textContent=p;
@@ -709,7 +718,7 @@ function renderMasterActivity(){
    if(e.type==="task")activeUpdate=e.id;else activeStandaloneReminderUpdateId=e.id;
    beginSavedUpdateEdit(edit);
   };
-  const open=document.createElement("button");open.type="button";open.className="secondary small";open.textContent=e.type==="task"?"Open task":"Open reminder";open.onclick=()=>{toggleMasterActivity(false);if(e.type==="task")openSearchResult(e.id);else openNotificationReminder(e.id)};
+  const open=document.createElement("button");open.type="button";open.className="secondary small";open.textContent=e.type==="task"?"Open task":"Open reminder";open.onclick=()=>{if(e.type==="task"){toggleMasterActivity(false);openSearchResult(e.id)}else{toggleMasterActivity(false);openNotificationReminder(e.id)}};
   row.append(title,meta,body,actions);actions.append(edit,open);
   if(e.type==="task"){
    const t=tasks.find(x=>String(x.id)===String(e.id)),u=t?.updates?.[Number(row.dataset.updateIndex)];
@@ -1946,4 +1955,4 @@ setInterval(refreshSharedData,10000);setInterval(loadMasterStatusRequests,15000)
 <div id="masterActivityWidget" class="master-activity-widget noprint">
 <button id="masterActivityButton" type="button" onclick="toggleMasterActivity()" title="Latest task and reminder updates">🔔 Updates <span id="masterActivityCount">0</span></button>
 <div id="masterActivityPanel" class="master-activity-panel" hidden><div class="master-activity-head"><b>Latest updates</b><button type="button" onclick="toggleMasterActivity(false)">✕</button></div><div id="masterActivityItems"></div></div>
-</div><link rel="stylesheet" href="/theme-plum-teal.css?v=20261117"><link rel="stylesheet" href="/group-task-center.css?v=20261118searchfix"><script defer src="/group-task-center.js?v=20261215allactions2"></script><script defer src="/date-display.js?v=20261118b"></script><script defer src="/kpi-interactions.js?v=20261118a"></script><script defer src="/live-clock.js?v=20261118a"></script><script defer src="/sidebar-technology.js?v=20261118a"></script><script defer src="/main-background-waves.js?v=20261118a"></script><script defer src="/search-overlay.js?v=20261118a"></script><script defer src="/report-print.js?v=20261122c"></script><script defer src="/notification-controls.js?v=20261122notify1"></script></body></html>
+</div><link rel="stylesheet" href="/theme-plum-teal.css?v=20261117"><link rel="stylesheet" href="/group-task-center.css?v=20261118searchfix"><script defer src="/group-task-center.js?v=20261228openhistorytask"></script><script defer src="/date-display.js?v=20261118b"></script><script defer src="/kpi-interactions.js?v=20261118a"></script><script defer src="/live-clock.js?v=20261118a"></script><script defer src="/sidebar-technology.js?v=20261118a"></script><script defer src="/main-background-waves.js?v=20261118a"></script><script defer src="/search-overlay.js?v=20261118a"></script><script defer src="/report-print.js?v=20261122c"></script><script defer src="/notification-controls.js?v=20261122notify1"></script></body></html>
